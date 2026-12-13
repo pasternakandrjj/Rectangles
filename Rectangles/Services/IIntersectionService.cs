@@ -1,12 +1,13 @@
-﻿using Rectangles.Models;
+using Rectangles.Models;
 
 namespace Rectangles.Services
 {
     public interface IIntersectionService
     {
-        Task<IEnumerable<Rectangle>> GetRectangles();
-        Task<IEnumerable<Rectangle>> GenerateRectanglesAsync();
-        bool DoesIntersect(Segment segment, Rectangle rectangle);
+        Task<IReadOnlyList<Rectangle>> GetRectanglesAsync(CancellationToken cancellationToken = default);
 
+        Task<IReadOnlyList<Rectangle>> GenerateRectanglesAsync(int count, CancellationToken cancellationToken = default);
+
+        Task<IReadOnlyList<Rectangle>> FindIntersectingAsync(Segment segment, CancellationToken cancellationToken = default);
     }
 }

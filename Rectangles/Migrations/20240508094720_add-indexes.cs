@@ -4,7 +4,7 @@
 
 namespace Rectangles.Migrations
 {
-    public partial class addindexes : Migration
+    public partial class AddIndexes : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {

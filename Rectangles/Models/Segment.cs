@@ -1,10 +1,4 @@
-﻿namespace Rectangles.Models
+namespace Rectangles.Models
 {
-    public class Segment
-    {
-        public double X1 { get; set; }
-        public double Y1 { get; set; }
-        public double X2 { get; set; }
-        public double Y2 { get; set; }
-    }
+    public record Segment(double X1, double Y1, double X2, double Y2);
 }
