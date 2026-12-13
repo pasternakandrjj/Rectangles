@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Rectangles;
 
 #nullable disable
 
@@ -15,10 +16,10 @@ namespace Rectangles.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "6.0.29")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
-            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder, 1L, 1);
+            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
             modelBuilder.Entity("Rectangles.Models.Rectangle", b =>
                 {
@@ -26,7 +27,7 @@ namespace Rectangles.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"), 1L, 1);
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<int>("Height")
                         .HasColumnType("int");
@@ -42,9 +43,7 @@ namespace Rectangles.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Height");
-
-                    b.HasIndex("Width");
+                    b.HasIndex("X", "Y");
 
                     b.ToTable("Rectangles");
                 });

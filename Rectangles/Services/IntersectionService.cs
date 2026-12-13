@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Rectangles.Models;
 
@@ -6,6 +6,9 @@ namespace Rectangles.Services
 {
     public class IntersectionService : IIntersectionService
     {
+        private const string CacheKey = "rectangles";
+        private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
+
         private readonly RectanglesDbContext _context;
         private readonly IMemoryCache _cache;
 
@@ -15,98 +18,51 @@ namespace Rectangles.Services
             _cache = cache;
         }
 
-        public async Task<IEnumerable<Rectangle>> GetRectangles()
+        public async Task<IReadOnlyList<Rectangle>> GetRectanglesAsync(CancellationToken cancellationToken = default)
         {
-            var cacheKey = $"rectangles";
+            if (_cache.TryGetValue(CacheKey, out IReadOnlyList<Rectangle>? cached) && cached is not null)
+                return cached;
 
-            if (!_cache.TryGetValue(cacheKey, out IEnumerable<Rectangle> result))
-            {
-                result = await _context.Rectangles
-                    .ToListAsync();
-
-                _cache.Set(cacheKey, result, TimeSpan.FromMinutes(5)); // Cache for 5 minutes
-            }
-
-            return result;
+            var rectangles = await _context.Rectangles.AsNoTracking().ToListAsync(cancellationToken);
+            _cache.Set(CacheKey, (IReadOnlyList<Rectangle>)rectangles, CacheDuration);
+            return rectangles;
         }
 
-        public async Task<IEnumerable<Rectangle>> GenerateRectanglesAsync()
+        /// <summary>
+        /// Generates rectangles with the corner in [0, 5] x [0, 5] and sides from 1 to 10.
+        /// </summary>
+        public async Task<IReadOnlyList<Rectangle>> GenerateRectanglesAsync(int count, CancellationToken cancellationToken = default)
         {
-            List<Rectangle> result = new List<Rectangle>();
-            Random random = new Random();
-            const int count = 25;
-
-            for (int i = 0; i < count; i++)
-            {
-                result.Add(new Rectangle()
+            var random = Random.Shared;
+            var rectangles = Enumerable.Range(0, count)
+                .Select(_ => new Rectangle
                 {
                     X = random.Next(0, 6),
                     Y = random.Next(0, 6),
                     Width = random.Next(1, 11),
-                    Height = random.Next(1, 11)
-                }
-                );
-            }
-            await _context.Rectangles.AddRangeAsync(result);
-            await _context.SaveChangesAsync();
+                    Height = random.Next(1, 11),
+                })
+                .ToList();
 
-            // Batch insertion and transaction
-            //using (var transaction = await _context.Database.BeginTransactionAsync())
-            //{
-            //    try
-            //    {
-            //        await _context.Rectangles.AddRangeAsync(result);
-            //        await _context.SaveChangesAsync();
-            //        await transaction.CommitAsync();
-            //    }
-            //    catch (Exception)
-            //    {
-            //        await transaction.RollbackAsync();
-            //        throw;
-            //    }
-            //}
+            _context.Rectangles.AddRange(rectangles);
+            await _context.SaveChangesAsync(cancellationToken);
 
-            return result;
+            _cache.Remove(CacheKey);
+            return rectangles;
         }
 
-        public bool DoesIntersect(Segment segment, Rectangle rectangle)
+        public async Task<IReadOnlyList<Rectangle>> FindIntersectingAsync(Segment segment, CancellationToken cancellationToken = default)
         {
-            var edges = new[]
-            {
-                new Segment { X1 = rectangle.X, Y1 = rectangle.Y, X2 = rectangle.X + rectangle.Width, Y2 = rectangle.Y },
-                new Segment { X1 = rectangle.X, Y1 = rectangle.Y, X2 = rectangle.X, Y2 = rectangle.Y + rectangle.Height },
-                new Segment { X1 = rectangle.X + rectangle.Width, Y1 = rectangle.Y, X2 = rectangle.X + rectangle.Width, Y2 = rectangle.Y + rectangle.Height },
-                new Segment { X1 = rectangle.X, Y1 = rectangle.Y + rectangle.Height, X2 = rectangle.X + rectangle.Width, Y2 = rectangle.Y + rectangle.Height }
-            };
+            double minX = Math.Min(segment.X1, segment.X2), maxX = Math.Max(segment.X1, segment.X2);
+            double minY = Math.Min(segment.Y1, segment.Y2), maxY = Math.Max(segment.Y1, segment.Y2);
 
-            foreach (var edge in edges)
-            {
-                if (SegmentsIntersect(segment, edge))
-                {
-                    return true;
-                }
-            }
+            // Cheap bounding-box filter in SQL, exact check in memory.
+            var candidates = await _context.Rectangles
+                .AsNoTracking()
+                .Where(r => r.X <= maxX && r.X + r.Width >= minX && r.Y <= maxY && r.Y + r.Height >= minY)
+                .ToListAsync(cancellationToken);
 
-            return false;
-        }
-
-        private bool SegmentsIntersect(Segment s1, Segment s2)
-        {
-            double dx1 = s1.X2 - s1.X1;
-            double dy1 = s1.Y2 - s1.Y1;
-            double dx2 = s2.X2 - s2.X1;
-            double dy2 = s2.Y2 - s2.Y1;
-
-            double determinant = (-dx2 * dy1 + dx1 * dy2);
-            if (determinant == 0)
-            {
-                return false;
-            }
-
-            double s = (-dy1 * (s1.X1 - s2.X1) + dx1 * (s1.Y1 - s2.Y1)) / determinant;
-            double t = (dx2 * (s1.Y1 - s2.Y1) - dy2 * (s1.X1 - s2.X1)) / determinant;
-
-            return s >= 0 && s <= 1 && t >= 0 && t <= 1;
+            return candidates.Where(r => SegmentIntersection.Intersects(segment, r)).ToList();
         }
     }
 }

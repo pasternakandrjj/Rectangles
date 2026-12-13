@@ -11,7 +11,7 @@ namespace Rectangles.Migrations
 {
     [DbContext(typeof(RectanglesDbContext))]
     [Migration("20240508094720_add-indexes")]
-    partial class addindexes
+    partial class AddIndexes
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {

@@ -1,7 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
-
 namespace Rectangles.Models
 {
+    /// <summary>Axis-aligned rectangle: bottom-left corner (X, Y) plus width and height.</summary>
     public class Rectangle
     {
         public int Id { get; set; }

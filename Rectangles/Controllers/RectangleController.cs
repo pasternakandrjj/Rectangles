@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Rectangles.Models;
 using Rectangles.Services;
 
@@ -8,44 +8,39 @@ namespace Rectangles.Controllers
     [Route("[controller]")]
     public class RectangleController : ControllerBase
     {
-        private readonly ILogger<RectangleController> _logger;
+        public const int MaxGenerateCount = 1000;
+
         private readonly IIntersectionService _intersectionService;
 
-        public RectangleController(ILogger<RectangleController> logger, IIntersectionService intersectionService)
+        public RectangleController(IIntersectionService intersectionService)
         {
-            _logger = logger;
             _intersectionService = intersectionService;
         }
 
-        //sides of rectangle should be in range 10
+        /// <summary>All stored rectangles.</summary>
         [HttpGet("Get")]
-        public async Task<IEnumerable<Rectangle>> Get()
+        public Task<IReadOnlyList<Rectangle>> GetAsync(CancellationToken cancellationToken)
         {
-            return await _intersectionService.GetRectangles();
+            return _intersectionService.GetRectanglesAsync(cancellationToken);
         }
 
-        [HttpGet("GenerateRectangles")]
-        public async Task<IEnumerable<Rectangle>> GenerateRectanglesAsync()
+        /// <summary>Generates random rectangles and stores them.</summary>
+        [HttpPost("GenerateRectangles")]
+        public async Task<ActionResult<IReadOnlyList<Rectangle>>> GenerateRectanglesAsync(
+            CancellationToken cancellationToken, int count = 25)
         {
-            return await _intersectionService.GenerateRectanglesAsync();
+            if (count < 1 || count > MaxGenerateCount)
+                return ValidationProblem($"count must be between 1 and {MaxGenerateCount}.");
+
+            return Ok(await _intersectionService.GenerateRectanglesAsync(count, cancellationToken));
         }
 
+        /// <summary>Rectangles that have at least one common point with the segment (x1, y1) - (x2, y2).</summary>
         [HttpGet("Intersect")]
-        public async Task<List<Rectangle>> GetIntersectingRectanglesAsync(double x1, double y1, double x2, double y2)
+        public Task<IReadOnlyList<Rectangle>> GetIntersectingRectanglesAsync(
+            double x1, double y1, double x2, double y2, CancellationToken cancellationToken)
         {
-            var rectangles = await _intersectionService.GetRectangles();
-            var segment = new Segment
-            {
-                X1 = x1,
-                Y1 = y1,
-                X2 = x2,
-                Y2 = y2
-            };
-            var intersectingRectangles = rectangles
-                .Where(rect => _intersectionService.DoesIntersect(segment, rect))
-                .ToList();
-
-            return intersectingRectangles;
+            return _intersectionService.FindIntersectingAsync(new Segment(x1, y1, x2, y2), cancellationToken);
         }
     }
 }
